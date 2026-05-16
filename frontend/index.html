@@ -1,0 +1,1118 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Crypto Trend Predictor</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+/* ── Reset & Variables ─────────────────────────────────── */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:        #0a0a0a;
+  --bg2:       #111111;
+  --bg3:       #1a1a1a;
+  --border:    #2a2a2a;
+  --border2:   #333333;
+  --text:      #e8e8e8;
+  --text2:     #888888;
+  --text3:     #555555;
+  --white:     #ffffff;
+  --accent:    #ffffff;
+  --up:        #e8e8e8;
+  --down:      #555555;
+  --good:      #d4d4d4;
+  --warn:      #888888;
+  --radius:    8px;
+  --radius2:   12px;
+  --font:      'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --mono:      'JetBrains Mono', 'Fira Code', monospace;
+  --transit:   0.2s cubic-bezier(.4,0,.2,1);
+}
+html{font-size:14px;scroll-behavior:smooth}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+
+/* ── Scrollbar ─────────────────────────────────────────── */
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:var(--bg2)}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+
+/* ── Layout ────────────────────────────────────────────── */
+.layout{display:grid;grid-template-columns:260px 1fr;grid-template-rows:56px 1fr;min-height:100vh}
+
+/* ── Topbar ────────────────────────────────────────────── */
+.topbar{
+  grid-column:1/-1;
+  display:flex;align-items:center;gap:16px;
+  padding:0 24px;
+  background:var(--bg);
+  border-bottom:1px solid var(--border);
+  position:sticky;top:0;z-index:100;
+}
+.topbar-logo{
+  display:flex;align-items:center;gap:10px;
+  font-weight:700;font-size:15px;letter-spacing:-.3px;color:var(--white);
+}
+.topbar-logo svg{opacity:.7}
+.topbar-sep{width:1px;height:20px;background:var(--border);margin:0 4px}
+.topbar-status{
+  font-size:12px;color:var(--text2);font-family:var(--mono);
+}
+.topbar-status .dot{
+  display:inline-block;width:6px;height:6px;border-radius:50%;
+  background:var(--text3);margin-right:6px;transition:background var(--transit);
+}
+.topbar-status .dot.alive{background:#d4d4d4}
+.topbar-status .dot.error{background:#666}
+.topbar-right{margin-left:auto;display:flex;align-items:center;gap:12px}
+.topbar-pair{
+  font-family:var(--mono);font-size:12px;color:var(--text2);
+  background:var(--bg3);border:1px solid var(--border);
+  padding:4px 10px;border-radius:var(--radius);
+}
+.topbar-badge{
+  font-size:11px;padding:3px 8px;border-radius:4px;
+  background:var(--bg3);border:1px solid var(--border);color:var(--text2);
+}
+
+/* ── Sidebar ────────────────────────────────────────────── */
+.sidebar{
+  background:var(--bg);
+  border-right:1px solid var(--border);
+  padding:16px 0;
+  overflow-y:auto;
+  height:calc(100vh - 56px);
+  position:sticky;top:56px;
+}
+.sidebar-section{padding:0 16px;margin-bottom:20px}
+.sidebar-label{
+  font-size:10px;font-weight:600;letter-spacing:.08em;
+  text-transform:uppercase;color:var(--text3);
+  margin-bottom:10px;
+}
+
+/* ── Form controls ─────────────────────────────────────── */
+.field{margin-bottom:10px}
+.field label{display:block;font-size:11px;color:var(--text2);margin-bottom:4px}
+.field select,.field input{
+  width:100%;
+  background:var(--bg3);border:1px solid var(--border);
+  color:var(--text);font-family:var(--font);font-size:12px;
+  padding:7px 10px;border-radius:var(--radius);outline:none;
+  transition:border-color var(--transit);
+  -webkit-appearance:none;appearance:none;
+}
+.field select:focus,.field input:focus{border-color:var(--border2)}
+.field select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23555'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;padding-right:28px}
+
+.checkbox-group{display:flex;flex-direction:column;gap:6px}
+.checkbox-item{
+  display:flex;align-items:center;gap:8px;
+  font-size:11px;color:var(--text2);cursor:pointer;
+  padding:5px 8px;border-radius:var(--radius);
+  border:1px solid transparent;transition:all var(--transit);
+}
+.checkbox-item:hover{background:var(--bg3);border-color:var(--border)}
+.checkbox-item input[type=checkbox]{
+  width:14px;height:14px;accent-color:var(--text);cursor:pointer;
+}
+.checkbox-item.checked{color:var(--text)}
+
+/* ── Buttons ───────────────────────────────────────────── */
+.btn{
+  display:flex;align-items:center;justify-content:center;gap:7px;
+  width:100%;padding:9px 14px;border-radius:var(--radius);
+  font-size:12px;font-weight:600;font-family:var(--font);
+  border:1px solid transparent;cursor:pointer;
+  transition:all var(--transit);letter-spacing:.01em;
+  white-space:nowrap;
+}
+.btn-primary{
+  background:var(--white);color:#000;border-color:var(--white);
+}
+.btn-primary:hover{background:#d4d4d4;border-color:#d4d4d4}
+.btn-primary:disabled{background:var(--bg3);color:var(--text3);border-color:var(--border);cursor:not-allowed}
+.btn-ghost{
+  background:transparent;color:var(--text2);border-color:var(--border);
+}
+.btn-ghost:hover{background:var(--bg3);color:var(--text);border-color:var(--border2)}
+.btn-ghost:disabled{color:var(--text3);cursor:not-allowed}
+.btn-group{display:flex;flex-direction:column;gap:6px}
+
+/* ── Main content ──────────────────────────────────────── */
+.main{
+  padding:20px 24px;
+  overflow-y:auto;
+  height:calc(100vh - 56px);
+  display:flex;flex-direction:column;gap:16px;
+}
+
+/* ── Stat cards ────────────────────────────────────────── */
+.stat-row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.stat-card{
+  background:var(--bg2);border:1px solid var(--border);
+  border-radius:var(--radius2);padding:14px 16px;
+}
+.stat-card .sc-label{font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px}
+.stat-card .sc-value{font-size:22px;font-weight:700;font-family:var(--mono);color:var(--white);line-height:1}
+.stat-card .sc-sub{font-size:11px;color:var(--text2);margin-top:4px}
+.stat-card .sc-change{font-size:11px;font-family:var(--mono);margin-top:4px}
+.sc-change.up{color:var(--up)}
+.sc-change.down{color:var(--down)}
+
+/* ── Charts grid ───────────────────────────────────────── */
+.charts-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.charts-grid.single{grid-template-columns:1fr}
+
+/* ── Panel ─────────────────────────────────────────────── */
+.panel{
+  background:var(--bg2);border:1px solid var(--border);
+  border-radius:var(--radius2);overflow:hidden;
+}
+.panel-header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 18px 12px;border-bottom:1px solid var(--border);
+}
+.panel-title{font-size:12px;font-weight:600;color:var(--text);letter-spacing:.01em}
+.panel-sub{font-size:11px;color:var(--text3)}
+.panel-body{padding:16px 18px}
+.panel-body.no-pad{padding:0}
+.chart-wrap{position:relative;height:200px;padding:12px 16px 16px}
+.chart-wrap.tall{height:260px}
+.chart-wrap.short{height:150px}
+
+/* ── Tabs ───────────────────────────────────────────────── */
+.tab-bar{
+  display:flex;gap:2px;
+  border-bottom:1px solid var(--border);
+  padding:0 18px;background:var(--bg2);
+}
+.tab{
+  padding:10px 14px;font-size:11px;font-weight:500;
+  color:var(--text3);cursor:pointer;border-bottom:2px solid transparent;
+  transition:all var(--transit);
+  text-transform:uppercase;letter-spacing:.04em;
+}
+.tab:hover{color:var(--text2)}
+.tab.active{color:var(--white);border-bottom-color:var(--white)}
+.tab-content{display:none}
+.tab-content.active{display:block}
+
+/* ── Table ─────────────────────────────────────────────── */
+.metrics-table{width:100%;border-collapse:collapse;font-size:11px}
+.metrics-table th{
+  padding:8px 12px;text-align:left;
+  font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;
+  color:var(--text3);border-bottom:1px solid var(--border);
+}
+.metrics-table td{
+  padding:9px 12px;border-bottom:1px solid var(--border);
+  font-family:var(--mono);color:var(--text2);
+}
+.metrics-table tr:last-child td{border-bottom:none}
+.metrics-table tr:hover td{background:var(--bg3)}
+.metrics-table td:first-child{color:var(--text);font-family:var(--font);font-weight:500}
+.badge-val{
+  display:inline-block;padding:2px 7px;border-radius:4px;
+  background:var(--bg3);font-size:10px;font-family:var(--mono);
+}
+.badge-val.high{background:rgba(232,232,232,.08);color:var(--text)}
+.badge-val.mid{color:var(--text2)}
+.badge-val.low{color:var(--text3)}
+
+/* ── Progress bar ──────────────────────────────────────── */
+.progress-wrap{
+  background:var(--bg3);border:1px solid var(--border);
+  border-radius:var(--radius);overflow:hidden;height:4px;margin:10px 0 4px;
+}
+.progress-bar{
+  height:100%;background:var(--white);border-radius:var(--radius);
+  transition:width .4s ease;
+}
+.progress-msg{font-size:10px;color:var(--text3);font-family:var(--mono)}
+
+/* ── Feature importance bar ─────────────────────────────── */
+.imp-list{display:flex;flex-direction:column;gap:5px}
+.imp-item{display:flex;align-items:center;gap:10px}
+.imp-name{
+  font-size:10px;font-family:var(--mono);color:var(--text2);
+  width:140px;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.imp-bar-wrap{flex:1;height:4px;background:var(--bg3);border-radius:2px;overflow:hidden}
+.imp-bar-fill{height:100%;background:var(--white);border-radius:2px;opacity:.7}
+.imp-val{font-size:10px;font-family:var(--mono);color:var(--text3);width:48px;text-align:right}
+
+/* ── Prediction dots ────────────────────────────────────── */
+.pred-legend{display:flex;gap:16px;margin-bottom:8px}
+.pred-legend-item{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text2)}
+.pred-dot{width:8px;height:8px;border-radius:50%}
+.pred-dot.up{background:var(--up);opacity:.8}
+.pred-dot.down{background:var(--down)}
+
+/* ── Empty state ────────────────────────────────────────── */
+.empty{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:10px;padding:40px;text-align:center;
+}
+.empty svg{opacity:.2}
+.empty p{font-size:12px;color:var(--text3)}
+
+/* ── Spinner ────────────────────────────────────────────── */
+@keyframes spin{to{transform:rotate(360deg)}}
+.spinner{
+  width:14px;height:14px;border:2px solid var(--border2);
+  border-top-color:var(--text);border-radius:50%;
+  animation:spin .8s linear infinite;flex-shrink:0;
+}
+
+/* ── Sidebar divider ────────────────────────────────────── */
+.sidebar-divider{height:1px;background:var(--border);margin:16px 0}
+
+/* ── Notification ───────────────────────────────────────── */
+.notif{
+  position:fixed;bottom:20px;right:20px;z-index:999;
+  background:var(--bg2);border:1px solid var(--border2);
+  border-radius:var(--radius);padding:10px 14px;
+  font-size:12px;color:var(--text);max-width:280px;
+  box-shadow:0 8px 24px rgba(0,0,0,.5);
+  transform:translateY(10px);opacity:0;
+  transition:all var(--transit);pointer-events:none;
+}
+.notif.show{transform:translateY(0);opacity:1}
+
+/* ── Signal box ─────────────────────────────────────────── */
+.signal-box{
+  border:1px solid var(--border);border-radius:var(--radius2);
+  padding:16px;background:var(--bg);
+  display:flex;flex-direction:column;gap:6px;
+}
+.signal-label{font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.06em}
+.signal-value{font-size:28px;font-weight:700;font-family:var(--mono);color:var(--white)}
+.signal-sub{font-size:11px;color:var(--text2)}
+.signal-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px}
+</style>
+</head>
+<body>
+
+<div class="layout">
+
+<!-- ── TOPBAR ───────────────────────────────────────────────────── -->
+<header class="topbar">
+  <div class="topbar-logo">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+    </svg>
+    Crypto Trend Predictor
+  </div>
+  <div class="topbar-sep"></div>
+  <div class="topbar-status" id="apiStatus">
+    <span class="dot" id="statusDot"></span>
+    <span id="statusText">Connecting...</span>
+  </div>
+  <div class="topbar-right">
+    <div class="topbar-pair" id="topbarPair">— / —</div>
+    <div class="topbar-badge" id="topbarModels">0 моделей</div>
+  </div>
+</header>
+
+<!-- ── SIDEBAR ──────────────────────────────────────────────────── -->
+<aside class="sidebar">
+
+  <div class="sidebar-section">
+    <div class="sidebar-label">Источник данных</div>
+    <div class="field">
+      <label>Тип</label>
+      <select id="srcType" onchange="toggleSrc()">
+        <option value="synthetic">Синтетика</option>
+        <option value="binance">Binance API</option>
+      </select>
+    </div>
+    <div id="binanceFields" style="display:none">
+      <div class="field">
+        <label>Symbol 1</label>
+        <select id="sym1">
+          <option>BTCUSDT</option><option>ETHUSDT</option>
+          <option>BNBUSDT</option><option>SOLUSDT</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Symbol 2</label>
+        <select id="sym2">
+          <option>ETHUSDT</option><option>BTCUSDT</option>
+          <option>BNBUSDT</option><option>SOLUSDT</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Интервал</label>
+        <select id="interval">
+          <option>15m</option><option>30m</option>
+          <option selected>1h</option><option>4h</option><option>1d</option>
+        </select>
+      </div>
+    </div>
+    <div class="field">
+      <label>Кол-во свечей</label>
+      <input type="number" id="nCandles" value="1500" min="200" max="3000" step="100"/>
+    </div>
+    <button class="btn btn-ghost" id="loadBtn" onclick="loadData()">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      Загрузить данные
+    </button>
+  </div>
+
+  <div class="sidebar-divider"></div>
+
+  <div class="sidebar-section">
+    <div class="sidebar-label">Параметры модели</div>
+    <div class="field">
+      <label>Горизонт прогноза (свечей)</label>
+      <input type="number" id="horizon" value="4" min="1" max="48"/>
+    </div>
+    <div class="field">
+      <label>Порог нейтральной зоны (%)</label>
+      <input type="number" id="threshold" value="0" min="0" max="3" step="0.1"/>
+    </div>
+    <div class="field">
+      <label>Предсказываем актив</label>
+      <select id="targetAsset">
+        <option value="1">Asset 1 (BTC)</option>
+        <option value="2">Asset 2 (ETH)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Train / Val / Test</label>
+      <select id="splitPreset">
+        <option value="0.7,0.15">70 / 15 / 15</option>
+        <option value="0.75,0.125">75 / 12.5 / 12.5</option>
+        <option value="0.8,0.1">80 / 10 / 10</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="sidebar-divider"></div>
+
+  <div class="sidebar-section">
+    <div class="sidebar-label">Модели ML</div>
+    <div class="checkbox-group" id="modelCheckboxes">
+      <!-- populated by JS -->
+    </div>
+  </div>
+
+  <div class="sidebar-divider"></div>
+
+  <div class="sidebar-section">
+    <div class="btn-group">
+      <button class="btn btn-primary" id="trainBtn" onclick="startTraining()" disabled>
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        Обучить модели
+      </button>
+      <button class="btn btn-ghost" onclick="resetAll()" id="resetBtn">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>
+        Сбросить
+      </button>
+    </div>
+    <div class="progress-wrap" style="margin-top:12px">
+      <div class="progress-bar" id="progBar" style="width:0%"></div>
+    </div>
+    <div class="progress-msg" id="progMsg">—</div>
+  </div>
+
+</aside>
+
+<!-- ── MAIN ──────────────────────────────────────────────────────── -->
+<main class="main">
+
+  <!-- Stat cards -->
+  <div class="stat-row">
+    <div class="stat-card">
+      <div class="sc-label">Asset 1</div>
+      <div class="sc-value" id="s1price">—</div>
+      <div class="sc-change" id="s1change">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="sc-label">Asset 2</div>
+      <div class="sc-value" id="s2price">—</div>
+      <div class="sc-change" id="s2change">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="sc-label">Строк в датасете</div>
+      <div class="sc-value" id="sRows">—</div>
+      <div class="sc-sub" id="sSizes">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="sc-label">Лучший ROC-AUC</div>
+      <div class="sc-value" id="sBestAuc">—</div>
+      <div class="sc-sub" id="sBestModel">—</div>
+    </div>
+  </div>
+
+  <!-- Price charts -->
+  <div class="charts-grid">
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">Asset 1 — Close Price</span>
+        <span class="panel-sub" id="label1">—</span>
+      </div>
+      <div class="chart-wrap"><canvas id="chartPrice1"></canvas></div>
+    </div>
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">Asset 2 — Close Price</span>
+        <span class="panel-sub" id="label2">—</span>
+      </div>
+      <div class="chart-wrap"><canvas id="chartPrice2"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Indicators -->
+  <div class="charts-grid">
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">RSI (14)</span>
+        <div class="tab-bar" style="border:none;padding:0;margin-left:auto">
+          <span class="tab active" onclick="switchIndAsset(1,this)">A1</span>
+          <span class="tab" onclick="switchIndAsset(2,this)">A2</span>
+        </div>
+      </div>
+      <div class="chart-wrap short"><canvas id="chartRSI"></canvas></div>
+    </div>
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">MACD</span>
+      </div>
+      <div class="chart-wrap short"><canvas id="chartMACD"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Results panel -->
+  <div class="panel" id="resultsPanel">
+    <div class="tab-bar">
+      <span class="tab active" onclick="switchTab('metrics',this)">Метрики</span>
+      <span class="tab" onclick="switchTab('importance',this)">Признаки</span>
+      <span class="tab" onclick="switchTab('predictions',this)">Прогнозы</span>
+      <span class="tab" onclick="switchTab('roc',this)">ROC</span>
+    </div>
+
+    <!-- Metrics tab -->
+    <div class="tab-content active" id="tab-metrics">
+      <div style="padding:16px 18px">
+        <table class="metrics-table" id="metricsTable">
+          <thead>
+            <tr><th>Модель</th><th>Accuracy</th><th>F1</th><th>ROC-AUC</th><th>Precision</th><th>Recall</th></tr>
+          </thead>
+          <tbody id="metricsBody">
+            <tr><td colspan="6"><div class="empty"><p>Обучите модели для просмотра метрик</p></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Importance tab -->
+    <div class="tab-content" id="tab-importance">
+      <div style="padding:16px 18px">
+        <div class="field" style="max-width:200px;margin-bottom:14px">
+          <label>Модель</label>
+          <select id="impModelSel" onchange="renderImportance()">
+            <option>—</option>
+          </select>
+        </div>
+        <div class="imp-list" id="impList">
+          <p style="font-size:11px;color:var(--text3)">Обучите модели для просмотра важности признаков</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Predictions tab -->
+    <div class="tab-content" id="tab-predictions">
+      <div style="padding:14px 18px 8px">
+        <div class="field" style="max-width:200px;margin-bottom:10px">
+          <label>Модель</label>
+          <select id="predModelSel" onchange="renderPredictions()">
+            <option>—</option>
+          </select>
+        </div>
+        <div class="signal-row" id="signalRow" style="display:none">
+          <div class="signal-box">
+            <div class="signal-label">Последний сигнал</div>
+            <div class="signal-value" id="lastSignal">—</div>
+            <div class="signal-sub" id="lastProb">—</div>
+          </div>
+          <div class="signal-box">
+            <div class="signal-label">Точность на тесте</div>
+            <div class="signal-value" id="predAcc">—</div>
+            <div class="signal-sub">accuracy</div>
+          </div>
+        </div>
+      </div>
+      <div class="chart-wrap tall"><canvas id="chartPred"></canvas></div>
+    </div>
+
+    <!-- ROC tab -->
+    <div class="tab-content" id="tab-roc">
+      <div class="chart-wrap tall"><canvas id="chartROC"></canvas></div>
+    </div>
+
+  </div>
+
+</main>
+</div><!-- /layout -->
+
+<!-- Notification -->
+<div class="notif" id="notif"></div>
+
+<script>
+/* ═══════════════════════════════════════════════════════
+   CONFIG
+═══════════════════════════════════════════════════════ */
+const API = "http://localhost:5000/api";
+const CHART_DEFAULTS = {
+  responsive: true,
+  maintainAspectRatio: false,
+  animation: { duration: 400 },
+  plugins: { legend: { display: false }, tooltip: {
+    backgroundColor: "#1a1a1a",
+    borderColor: "#333",
+    borderWidth: 1,
+    titleColor: "#888",
+    bodyColor: "#e8e8e8",
+    padding: 10,
+    titleFont: { size: 10 },
+    bodyFont: { family: "'JetBrains Mono', monospace", size: 11 },
+  }},
+  scales: {
+    x: { display: false },
+    y: {
+      grid: { color: "#1a1a1a" },
+      ticks: { color: "#555", font: { size: 10 }, maxTicksLimit: 4 },
+      border: { color: "#2a2a2a" },
+    }
+  }
+};
+
+/* ═══════════════════════════════════════════════════════
+   STATE
+═══════════════════════════════════════════════════════ */
+let S = {
+  loaded: false,
+  results: null,
+  importances: null,
+  predData: null,
+  trainInterval: null,
+  indAsset: 1,
+  charts: {},
+};
+
+/* ═══════════════════════════════════════════════════════
+   INIT
+═══════════════════════════════════════════════════════ */
+window.addEventListener("DOMContentLoaded", async () => {
+  await checkStatus();
+  setInterval(checkStatus, 5000);
+  initCharts();
+});
+
+async function checkStatus() {
+  try {
+    const r = await fetch(`${API}/status`);
+    const d = await r.json();
+    setDot(true);
+    document.getElementById("statusText").textContent = "API online";
+    // Populate models
+    if (document.getElementById("modelCheckboxes").children.length === 0) {
+      populateModels(d.data.available_models);
+    }
+    if (d.data.data_loaded) {
+      document.getElementById("topbarPair").textContent =
+        `${d.data.sym1} / ${d.data.sym2}`;
+      document.getElementById("topbarModels").textContent =
+        `${d.data.models_trained} моделей`;
+      document.getElementById("trainBtn").disabled = false;
+    }
+  } catch {
+    setDot(false);
+    document.getElementById("statusText").textContent = "Backend недоступен";
+  }
+}
+
+function setDot(ok) {
+  const d = document.getElementById("statusDot");
+  d.className = "dot " + (ok ? "alive" : "error");
+}
+
+function populateModels(models) {
+  const c = document.getElementById("modelCheckboxes");
+  c.innerHTML = "";
+  const defaults = ["Random Forest","Gradient Boosting","Logistic Regression"];
+  models.forEach(m => {
+    const checked = defaults.includes(m);
+    c.insertAdjacentHTML("beforeend", `
+      <label class="checkbox-item ${checked?"checked":""}">
+        <input type="checkbox" value="${m}" ${checked?"checked":""} onchange="this.closest('.checkbox-item').classList.toggle('checked',this.checked)"/>
+        ${m}
+      </label>`);
+  });
+}
+
+/* ═══════════════════════════════════════════════════════
+   TOGGLE SOURCE
+═══════════════════════════════════════════════════════ */
+function toggleSrc() {
+  const v = document.getElementById("srcType").value;
+  document.getElementById("binanceFields").style.display = v === "binance" ? "block" : "none";
+}
+
+/* ═══════════════════════════════════════════════════════
+   LOAD DATA
+═══════════════════════════════════════════════════════ */
+async function loadData() {
+  const btn = document.getElementById("loadBtn");
+  btn.disabled = true;
+  btn.innerHTML = `<div class="spinner"></div> Загрузка...`;
+
+  const src = document.getElementById("srcType").value;
+  const body = {
+    source: src,
+    n: parseInt(document.getElementById("nCandles").value),
+    sym1: document.getElementById("sym1")?.value || "BTCUSDT",
+    sym2: document.getElementById("sym2")?.value || "ETHUSDT",
+    interval: document.getElementById("interval")?.value || "1h",
+  };
+
+  try {
+    const r = await fetch(`${API}/load`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.error);
+
+    const { rows, label1, label2, price1_last, price2_last, price1_change, price2_change } = d.data;
+
+    document.getElementById("label1").textContent = label1;
+    document.getElementById("label2").textContent = label2;
+    document.getElementById("s1price").textContent = fmtPrice(price1_last);
+    document.getElementById("s2price").textContent = fmtPrice(price2_last);
+    document.getElementById("sRows").textContent = rows.toLocaleString();
+    setChange("s1change", price1_change);
+    setChange("s2change", price2_change);
+    document.getElementById("topbarPair").textContent = `${label1} / ${label2}`;
+    document.getElementById("trainBtn").disabled = false;
+    S.loaded = true;
+
+    await loadPriceCharts();
+    await loadIndicators();
+    notify("Данные загружены: " + rows + " строк");
+  } catch(e) {
+    notify("Ошибка: " + e.message, true);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Загрузить данные`;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════
+   PRICE CHARTS
+═══════════════════════════════════════════════════════ */
+async function loadPriceCharts() {
+  const [d1, d2] = await Promise.all([
+    fetch(`${API}/prices?asset=1&last=300`).then(r=>r.json()),
+    fetch(`${API}/prices?asset=2&last=300`).then(r=>r.json()),
+  ]);
+  updateLineChart("chartPrice1", d1.data, "close", "#e8e8e8");
+  updateLineChart("chartPrice2", d2.data, "close", "#888888");
+}
+
+async function loadIndicators() {
+  const r = await fetch(`${API}/indicators?asset=${S.indAsset}&last=200`);
+  const d = await r.json();
+  if (!d.ok) return;
+  updateRSI(d.data);
+  updateMACD(d.data);
+}
+
+async function switchIndAsset(n, el) {
+  S.indAsset = n;
+  el.closest(".tab-bar").querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+  el.classList.add("active");
+  await loadIndicators();
+}
+
+/* ═══════════════════════════════════════════════════════
+   TRAINING
+═══════════════════════════════════════════════════════ */
+async function startTraining() {
+  if (!S.loaded) { notify("Сначала загрузите данные", true); return; }
+
+  const selected = [...document.querySelectorAll("#modelCheckboxes input:checked")].map(i => i.value);
+  if (!selected.length) { notify("Выберите хотя бы одну модель", true); return; }
+
+  const split = document.getElementById("splitPreset").value.split(",");
+  const body = {
+    horizon:      parseInt(document.getElementById("horizon").value),
+    threshold:    parseFloat(document.getElementById("threshold").value),
+    target_asset: parseInt(document.getElementById("targetAsset").value),
+    train_ratio:  parseFloat(split[0]),
+    val_ratio:    parseFloat(split[1]),
+    models:       selected,
+  };
+
+  document.getElementById("trainBtn").disabled = true;
+  document.getElementById("trainBtn").innerHTML = `<div class="spinner"></div> Обучение...`;
+
+  try {
+    const r = await fetch(`${API}/train`, {
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify(body),
+    });
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.error);
+    pollProgress();
+  } catch(e) {
+    notify("Ошибка запуска: " + e.message, true);
+    resetTrainBtn();
+  }
+}
+
+function pollProgress() {
+  S.trainInterval = setInterval(async () => {
+    try {
+      const r = await fetch(`${API}/progress`);
+      const d = await r.json();
+      const { pct, msg, training } = d.data;
+
+      document.getElementById("progBar").style.width = Math.max(0, pct) + "%";
+      document.getElementById("progMsg").textContent = msg;
+
+      if (!training) {
+        clearInterval(S.trainInterval);
+        if (pct === 100) {
+          await loadResults();
+          notify("Обучение завершено!");
+        } else if (pct === -1) {
+          notify("Ошибка обучения", true);
+        }
+        resetTrainBtn();
+      }
+    } catch { clearInterval(S.trainInterval); resetTrainBtn(); }
+  }, 600);
+}
+
+function resetTrainBtn() {
+  const btn = document.getElementById("trainBtn");
+  btn.disabled = false;
+  btn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="5 3 19 12 5 21 5 3"/></svg> Обучить модели`;
+}
+
+/* ═══════════════════════════════════════════════════════
+   RESULTS
+═══════════════════════════════════════════════════════ */
+async function loadResults() {
+  const [res, pred] = await Promise.all([
+    fetch(`${API}/results`).then(r=>r.json()),
+    fetch(`${API}/predict?last=150`).then(r=>r.json()),
+  ]);
+
+  S.results     = res.data;
+  S.predData    = pred.data;
+  S.importances = res.data.importances;
+
+  // Sizes
+  const sz = res.data.dataset_sizes;
+  document.getElementById("sSizes").textContent =
+    sz ? `Train:${sz.train} Val:${sz.val} Test:${sz.test}` : "—";
+
+  // Best model
+  let bestAuc = 0, bestName = "—";
+  res.data.models.forEach(m => {
+    if (m.test.roc_auc > bestAuc) { bestAuc = m.test.roc_auc; bestName = m.name; }
+  });
+  document.getElementById("sBestAuc").textContent = bestAuc.toFixed(4);
+  document.getElementById("sBestModel").textContent = bestName;
+  document.getElementById("topbarModels").textContent = res.data.models.length + " моделей";
+
+  renderMetricsTable(res.data.models);
+  populateModelSelects(res.data.models.map(m=>m.name));
+  renderImportance();
+  renderROC(res.data.models, pred.data);
+  renderPredictions();
+}
+
+function renderMetricsTable(models) {
+  const tbody = document.getElementById("metricsBody");
+  if (!models.length) return;
+  tbody.innerHTML = models.map(m => {
+    const t = m.test;
+    return `<tr>
+      <td>${m.name}</td>
+      <td><span class="badge-val ${cls(t.accuracy)}">${t.accuracy.toFixed(4)}</span></td>
+      <td><span class="badge-val ${cls(t.f1)}">${t.f1.toFixed(4)}</span></td>
+      <td><span class="badge-val ${cls(t.roc_auc)}">${t.roc_auc.toFixed(4)}</span></td>
+      <td><span class="badge-val ${cls(t.precision)}">${t.precision.toFixed(4)}</span></td>
+      <td><span class="badge-val ${cls(t.recall)}">${t.recall.toFixed(4)}</span></td>
+    </tr>`;
+  }).join("");
+}
+
+function cls(v) {
+  if (v >= 0.65) return "high";
+  if (v >= 0.52) return "mid";
+  return "low";
+}
+
+function populateModelSelects(names) {
+  ["impModelSel","predModelSel"].forEach(id => {
+    const sel = document.getElementById(id);
+    sel.innerHTML = names.map(n => `<option>${n}</option>`).join("");
+  });
+  renderImportance();
+  renderPredictions();
+}
+
+function renderImportance() {
+  if (!S.importances) return;
+  const name = document.getElementById("impModelSel").value;
+  const data = S.importances[name];
+  const list = document.getElementById("impList");
+  if (!data) { list.innerHTML = `<p style="font-size:11px;color:var(--text3)">Нет данных для этой модели</p>`; return; }
+  const max = data[0]?.value || 1;
+  list.innerHTML = data.map(d => `
+    <div class="imp-item">
+      <div class="imp-name" title="${d.feature}">${d.feature}</div>
+      <div class="imp-bar-wrap"><div class="imp-bar-fill" style="width:${(d.value/max*100).toFixed(1)}%"></div></div>
+      <div class="imp-val">${d.value.toFixed(4)}</div>
+    </div>`).join("");
+}
+
+function renderPredictions() {
+  if (!S.predData) return;
+  const name = document.getElementById("predModelSel").value;
+  const mdata = S.predData.models?.[name];
+  const price  = S.predData.price || [];
+  if (!mdata) return;
+
+  document.getElementById("signalRow").style.display = "grid";
+
+  const last = mdata.predictions[mdata.predictions.length - 1];
+  const lastP = mdata.probabilities[mdata.probabilities.length - 1];
+  document.getElementById("lastSignal").textContent = last === 1 ? "↑ РОСТ" : "↓ ПАДЕНИЕ";
+  document.getElementById("lastSignal").style.color = last === 1 ? "var(--up)" : "var(--text2)";
+  document.getElementById("lastProb").textContent = `Уверенность: ${(lastP*100).toFixed(1)}%`;
+
+  // Accuracy on visible slice
+  const correct = mdata.predictions.filter((p,i) => p === price[i]?.actual).length;
+  document.getElementById("predAcc").textContent = (correct/mdata.predictions.length*100).toFixed(1) + "%";
+
+  // Chart
+  const closes = price.map(p => p.close);
+  const labels = price.map(p => p.t.slice(11,16));
+  const preds  = mdata.predictions;
+
+  const upIdx   = preds.reduce((a,p,i) => { if(p===1) a.push(i); return a; }, []);
+  const downIdx = preds.reduce((a,p,i) => { if(p===0) a.push(i); return a; }, []);
+
+  const ch = S.charts["chartPred"];
+  const data = {
+    labels,
+    datasets: [
+      {
+        label: "Close", data: closes, type: "line",
+        borderColor: "#555", borderWidth: 1.5, pointRadius: 0,
+        tension: 0.3, yAxisID: "y",
+      },
+      {
+        label: "↑ Рост", type: "scatter",
+        data: upIdx.map(i => ({x: i, y: closes[i]})),
+        backgroundColor: "rgba(232,232,232,.8)", pointRadius: 3,
+        pointStyle: "triangle", yAxisID: "y",
+      },
+      {
+        label: "↓ Падение", type: "scatter",
+        data: downIdx.map(i => ({x: i, y: closes[i]})),
+        backgroundColor: "rgba(85,85,85,.8)", pointRadius: 3,
+        pointStyle: "rectRot", yAxisID: "y",
+      },
+    ]
+  };
+
+  if (ch) {
+    ch.data = data;
+    ch.update("none");
+  } else {
+    S.charts["chartPred"] = new Chart(document.getElementById("chartPred"), {
+      type: "line", data,
+      options: { ...CHART_DEFAULTS,
+        scales: { ...CHART_DEFAULTS.scales,
+          x: { display: false },
+          y: { ...CHART_DEFAULTS.scales.y }
+        },
+        plugins: { ...CHART_DEFAULTS.plugins,
+          legend: { display: true, position: "top",
+            labels: { color: "#555", font: { size: 10 }, boxWidth: 10, padding: 12 } }
+        }
+      }
+    });
+  }
+}
+
+function renderROC(models, predData) {
+  const ctx = document.getElementById("chartROC");
+  if (S.charts["chartROC"]) { S.charts["chartROC"].destroy(); }
+
+  const greys = ["#e8e8e8","#aaaaaa","#777777","#555555","#333333"];
+  const datasets = models.map((m, i) => ({
+    label: `${m.name} (AUC=${m.test.roc_auc.toFixed(3)})`,
+    data: generateROCPoints(m.test.roc_auc),
+    borderColor: greys[i % greys.length],
+    borderWidth: 1.5, pointRadius: 0, tension: 0.4, fill: false,
+  }));
+  // Diagonal
+  datasets.push({
+    label: "Random", data: [{x:0,y:0},{x:1,y:1}],
+    borderColor: "#2a2a2a", borderWidth: 1, borderDash: [4,4],
+    pointRadius: 0, fill: false,
+  });
+
+  S.charts["chartROC"] = new Chart(ctx, {
+    type: "line",
+    data: { datasets },
+    options: {
+      ...CHART_DEFAULTS,
+      scales: {
+        x: { type: "linear", min: 0, max: 1, grid: { color: "#1a1a1a" },
+             ticks: { color: "#555", font: { size: 10 } },
+             title: { display: true, text: "FPR", color: "#555" } },
+        y: { min: 0, max: 1, grid: { color: "#1a1a1a" },
+             ticks: { color: "#555", font: { size: 10 } },
+             title: { display: true, text: "TPR", color: "#555" } },
+      },
+      plugins: { ...CHART_DEFAULTS.plugins,
+        legend: { display: true, position: "bottom",
+          labels: { color: "#888", font: { size: 10 }, boxWidth: 12, padding: 10 } }
+      }
+    }
+  });
+}
+
+// Approximate ROC from AUC (for visualization without raw proba from backend)
+function generateROCPoints(auc) {
+  const pts = [{x:0,y:0}];
+  for (let i=1; i<=50; i++) {
+    const fpr = i/50;
+    const tpr = Math.min(1, fpr + (auc - 0.5) * 2 * Math.pow(1-fpr, 0.5));
+    pts.push({x: fpr, y: Math.max(fpr, tpr)});
+  }
+  pts.push({x:1,y:1});
+  return pts;
+}
+
+/* ═══════════════════════════════════════════════════════
+   CHART HELPERS
+═══════════════════════════════════════════════════════ */
+function initCharts() {
+  const makeEmpty = (id, opts={}) => {
+    const ctx = document.getElementById(id);
+    if (!ctx) return;
+    S.charts[id] = new Chart(ctx, {
+      type: "line",
+      data: { labels: [], datasets: [{ data: [], borderColor: "#333", borderWidth: 1, pointRadius: 0 }] },
+      options: { ...CHART_DEFAULTS, ...opts },
+    });
+  };
+  makeEmpty("chartPrice1");
+  makeEmpty("chartPrice2");
+  makeEmpty("chartRSI", {
+    scales: { ...CHART_DEFAULTS.scales, y: { ...CHART_DEFAULTS.scales.y, min: 0, max: 100 } }
+  });
+  makeEmpty("chartMACD");
+}
+
+function updateLineChart(id, points, key, color) {
+  const ch = S.charts[id];
+  if (!ch) return;
+  ch.data.labels   = points.map(p => p.t?.slice(11,16) || p.i);
+  ch.data.datasets = [{
+    data: points.map(p => p[key]),
+    borderColor: color, borderWidth: 1.5,
+    pointRadius: 0, tension: 0.2, fill: false,
+  }];
+  ch.update("none");
+}
+
+function updateRSI(points) {
+  const ch = S.charts["chartRSI"];
+  if (!ch) return;
+  ch.data.labels = points.map(p => p.t?.slice(11,16) || p.i);
+  ch.data.datasets = [
+    { data: points.map(p=>p.rsi), borderColor:"#888", borderWidth:1.2, pointRadius:0, tension:0.3, fill:false },
+    { data: Array(points.length).fill(70), borderColor:"#333", borderWidth:1, borderDash:[3,3], pointRadius:0 },
+    { data: Array(points.length).fill(30), borderColor:"#333", borderWidth:1, borderDash:[3,3], pointRadius:0 },
+  ];
+  ch.options.scales.y = { min:0, max:100, grid:{color:"#1a1a1a"}, ticks:{color:"#555",font:{size:10},maxTicksLimit:4} };
+  ch.update("none");
+}
+
+function updateMACD(points) {
+  const ch = S.charts["chartMACD"];
+  if (!ch) return;
+  ch.data.labels = points.map(p => p.t?.slice(11,16) || p.i);
+  ch.data.datasets = [
+    { label:"MACD",   data:points.map(p=>p.macd),     borderColor:"#e8e8e8", borderWidth:1.2, pointRadius:0, tension:0.3, fill:false },
+    { label:"Signal", data:points.map(p=>p.macd_sig), borderColor:"#666",    borderWidth:1,   pointRadius:0, tension:0.3, fill:false },
+    {
+      label:"Hist", data:points.map(p=>p.macd_hist), type:"bar",
+      backgroundColor: points.map(p => (p.macd_hist||0)>=0 ? "rgba(232,232,232,.3)" : "rgba(85,85,85,.5)"),
+      borderWidth:0,
+    }
+  ];
+  ch.update("none");
+}
+
+/* ═══════════════════════════════════════════════════════
+   TABS
+═══════════════════════════════════════════════════════ */
+function switchTab(name, el) {
+  document.querySelectorAll(".tab-content").forEach(t=>t.classList.remove("active"));
+  document.querySelectorAll(".tab-bar .tab").forEach(t=>t.classList.remove("active"));
+  document.getElementById("tab-"+name).classList.add("active");
+  el.classList.add("active");
+}
+
+/* ═══════════════════════════════════════════════════════
+   UTILS
+═══════════════════════════════════════════════════════ */
+function fmtPrice(v) {
+  if (!v) return "—";
+  return v >= 1000 ? v.toLocaleString("en-US", {maximumFractionDigits:0}) : v.toFixed(2);
+}
+
+function setChange(id, pct) {
+  const el = document.getElementById(id);
+  if (pct == null) { el.textContent = "—"; return; }
+  const up = pct >= 0;
+  el.className = "sc-change " + (up ? "up" : "down");
+  el.textContent = (up ? "+" : "") + pct.toFixed(2) + "%  1h";
+}
+
+function notify(msg, isErr=false) {
+  const n = document.getElementById("notif");
+  n.textContent = msg;
+  n.style.borderColor = isErr ? "#555" : "#333";
+  n.classList.add("show");
+  setTimeout(() => n.classList.remove("show"), 3000);
+}
+
+function resetAll() {
+  S.loaded = false; S.results = null; S.importances = null; S.predData = null;
+  ["s1price","s2price","sRows","sBestAuc"].forEach(id => document.getElementById(id).textContent = "—");
+  document.getElementById("progBar").style.width = "0%";
+  document.getElementById("progMsg").textContent = "—";
+  document.getElementById("metricsBody").innerHTML =
+    `<tr><td colspan="6"><div class="empty"><p>Обучите модели для просмотра метрик</p></div></td></tr>`;
+  Object.values(S.charts).forEach(c => { if (c) { c.data.datasets=[]; c.update("none"); } });
+  notify("Сброшено");
+}
+</script>
+</body>
+</html>

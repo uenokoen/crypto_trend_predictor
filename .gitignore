@@ -1,0 +1,19 @@
+__pycache__/
+*.pyc
+*.pyo
+.env
+venv/
+.venv/
+
+# Данные (не в git — могут быть большими)
+backend/data/*.csv
+backend/data/*.json
+
+# IDE
+.idea/
+.vscode/
+*.egg-info/
+
+# OS
+.DS_Store
+Thumbs.db
