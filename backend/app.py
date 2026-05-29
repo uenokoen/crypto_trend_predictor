@@ -300,6 +300,94 @@ def status():
     })
 
 
+# ── /api/backtest — симуляция торговой стратегии ─────────────────────────
+@app.route("/api/backtest", methods=["GET"])
+def backtest():
+    if not STATE["results"] or STATE["data"] is None:
+        return err("Нет обученных моделей")
+
+    import math
+    data    = STATE["data"]
+    X_te    = data["X_test"]
+    y_te    = data["y_test"]
+    n_tr    = data["sizes"]["train"] + data["sizes"]["val"]
+    df_price = STATE["df1"]
+    price_slice = df_price.iloc[n_tr : n_tr + len(y_te)]["close"].values
+
+    out = {}
+    for name, res in STATE["results"].items():
+        model  = res["_model"]
+        preds  = model.predict(X_te)
+        n      = min(len(preds), len(price_slice))
+        preds  = preds[:n]
+        prices = price_slice[:n]
+
+        capital   = 10_000.0
+        equity    = [capital]
+        position  = 0        # 0=flat, 1=long
+        entry_px  = 0.0
+        trades    = []
+
+        for i in range(1, n):
+            sig = int(preds[i - 1])
+            px  = float(prices[i])
+
+            if sig == 1 and position == 0:
+                position = 1
+                entry_px = px
+            elif sig == 0 and position == 1:
+                ret = (px - entry_px) / (entry_px + 1e-9)
+                capital *= (1.0 + ret)
+                trades.append(ret)
+                position = 0
+
+            equity.append(round(capital, 2))
+
+        # Закрыть открытую позицию по последней цене
+        if position == 1:
+            ret = (float(prices[-1]) - entry_px) / (entry_px + 1e-9)
+            capital *= (1.0 + ret)
+            trades.append(ret)
+            equity[-1] = round(capital, 2)
+
+        # Метрики
+        total_return = (capital - 10_000.0) / 10_000.0 * 100.0
+
+        # Максимальная просадка
+        peak   = equity[0]
+        max_dd = 0.0
+        for e in equity:
+            if e > peak:
+                peak = e
+            dd = (peak - e) / (peak + 1e-9)
+            if dd > max_dd:
+                max_dd = dd
+
+        # Коэффициент Шарпа (аннуализованный, риск-free=0)
+        rets = [equity[i] / equity[i - 1] - 1 for i in range(1, len(equity))]
+        if len(rets) > 1:
+            mean_r = sum(rets) / len(rets)
+            std_r  = (sum((r - mean_r) ** 2 for r in rets) / len(rets)) ** 0.5
+            sharpe = (mean_r / (std_r + 1e-9)) * math.sqrt(252 * 24)  # часовые свечи
+        else:
+            sharpe = 0.0
+
+        win_rate = (sum(1 for t in trades if t > 0) / len(trades) * 100) if trades else 0.0
+
+        out[name] = {
+            "equity":       equity[::max(1, len(equity)//300)],  # прореживаем для фронта
+            "total_return": round(total_return, 2),
+            "max_drawdown": round(max_dd * 100, 2),
+            "sharpe":       round(sharpe, 3),
+            "win_rate":     round(win_rate, 1),
+            "n_trades":     len(trades),
+        }
+
+    return ok(out)
+
+
 if __name__ == "__main__":
-    print("🚀 Backend запущен на http://localhost:5000")
+    import sys
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    print(">>> Backend zapushchen na http://localhost:5000")
     app.run(host="0.0.0.0", port=5000, debug=False, threaded=True)

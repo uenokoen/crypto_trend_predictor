@@ -58,15 +58,30 @@ class BaseModel:
 
 class LogisticModel(BaseModel):
     name = "Logistic Regression"
-    def __init__(self): self._model = LogisticRegression(C=1.0, max_iter=1000, class_weight="balanced", random_state=42)
+    def __init__(self): self._model = LogisticRegression(
+        C=0.5, max_iter=2000, class_weight="balanced",
+        solver="lbfgs", random_state=42)
 
 class RFModel(BaseModel):
     name = "Random Forest"
-    def __init__(self, n=300, d=8): self._model = RandomForestClassifier(n_estimators=n, max_depth=d, min_samples_leaf=20, class_weight="balanced", n_jobs=-1, random_state=42)
+    def __init__(self): self._model = RandomForestClassifier(
+        n_estimators=500,
+        max_depth=10,
+        min_samples_leaf=15,
+        max_features="sqrt",
+        class_weight="balanced",
+        n_jobs=-1, random_state=42)
 
 class GBModel(BaseModel):
     name = "Gradient Boosting"
-    def __init__(self): self._model = GradientBoostingClassifier(n_estimators=200, max_depth=4, learning_rate=0.05, subsample=0.8, random_state=42)
+    def __init__(self): self._model = GradientBoostingClassifier(
+        n_estimators=300,
+        max_depth=5,
+        learning_rate=0.05,
+        subsample=0.8,
+        max_features="sqrt",
+        min_samples_leaf=10,
+        random_state=42)
 
 if XGB:
     class XGBModel(BaseModel):
